@@ -19,5 +19,14 @@ window.PARTNERS = [
     description: 'Beijing Institute of Technology',
     sort: 2,
     status: 'active'
+  },
+  {
+    id: 'pku',
+    name: '北京大学',
+    logo: 'assets/partners/pku-logo.png',
+    url: 'https://www.pku.edu.cn',
+    description: 'Peking University',
+    sort: 3,
+    status: 'active'
   }
 ];
