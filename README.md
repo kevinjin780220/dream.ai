@@ -32,7 +32,6 @@ dream-ai-site/
 │   ├── favicon.png             浏览器图标
 │   ├── A_modern_minimalist_brand_logo_*.png   LOGO 原始生成图
 │   └── partners/              合作伙伴 LOGO 资源
-│       ├── qyai-logo.png      OpenSeer 官网 LOGO（qyai.org）
 │       ├── bit-logo.png       北京理工大学校徽（透明底）
 │       └── pku-logo.png       北京大学校徽（透明底）
 ├── .github/
@@ -148,7 +147,7 @@ python -m http.server 8123
 | sort | number | 排序权重，越小越靠前 |
 | status | string | `active` 展示；`hidden` 隐藏 |
 
-当前共 3 条：`OpenSeer` → `https://qyai.org`（LOGO 为该域名官网图标）、`北京理工大学` → `https://www.bit.edu.cn`（LOGO 为截图校徽抠成透明底）、`北京大学` → `https://www.pku.edu.cn`（LOGO 为截图校徽抠成透明底）。新增合作伙伴只需在数组中追加一条并放入对应 LOGO 文件；卡片在桌面端为三列网格，980px 以下两列，620px 以下单列。
+当前共 2 条：`北京理工大学` → `https://www.bit.edu.cn`（LOGO 为截图校徽抠成透明底）、`北京大学` → `https://www.pku.edu.cn`（LOGO 为截图校徽抠成透明底）。新增合作伙伴只需在数组中追加一条并放入对应 LOGO 文件；卡片在桌面端为三列网格，980px 以下两列，620px 以下单列。
 
 ---
 
