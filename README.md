@@ -74,7 +74,7 @@ python -m http.server 8123
 
 ## 云端数据结构与权限
 
-云服务为 WorkBuddy 云数据库（PostgreSQL + RLS），共 3 个对象，均在 `public` schema。
+云服务为 WorkBuddy 云数据库（PostgreSQL + RLS），共 4 个对象，均在 `public` schema。
 
 **`events` 活动场次**
 
@@ -107,11 +107,22 @@ python -m http.server 8123
 
 **`event_seats` 视图**：`id, capacity, taken`，按 `kind='event'` 统计已报名数，前台据此计算剩余名额。
 
+**`admin_emails` 管理员白名单**
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| email | text (主键) | 授权管理员邮箱，**必须全小写** |
+| display_name | text | 备注姓名，如「老韩」 |
+| created_at | timestamptz | 添加时间 |
+
+当前授权：`82867845@qq.com`（主管理员）、`hanxiao6766580@163.com`（老韩）。新增 / 移除管理员只需 `INSERT` / `DELETE` 这张表，见「管理员后台 → 增删管理员」。
+
 **RLS 权限**
 
 - 游客 `anon`：可 `INSERT bookings`（必须 `consent=true` 且 `status='pending'`）、可 `SELECT events / event_seats`；**不能读取任何预约记录**
 - 管理员 `authenticated`：可 `SELECT / UPDATE bookings`，可增删改 `events`
-- 管理员判定：`auth.email() = 授权邮箱`（`82867845@qq.com`），前端 `ADMIN_EMAIL` 与数据库策略中的邮箱必须一致
+- 管理员判定：RLS 策略用 `EXISTS (SELECT 1 FROM admin_emails WHERE lower(email) = lower(auth.email()))`；前端登录后读取该表校验，**名单单点维护在数据库**
+- `assets/cloud-config.js` 的 `ADMIN_EMAILS` 是云端查询失败时的静态兜底列表，新增管理员后建议同步
 
 前台表单另含字段校验、隐私授权勾选、蜜罐反垃圾与提交频次限制。
 
@@ -161,9 +172,21 @@ python -m http.server 8123
 适用于换主体、换账号或需要独立数据库。
 
 1. 新建云应用，取得新的 `appId`、`publishableKey`、`endpoint`。
-2. 在云数据库执行以下 SQL 重建表、视图、权限与 RLS（把 `your_admin_email@example.com` 换成真实管理员邮箱，**必须全小写**，因为策略用 `lower(auth.email())` 比较）：
+2. 在云数据库执行以下 SQL 重建表、视图、权限与 RLS（把 `INSERT INTO public.admin_emails` 里的示例邮箱换成真实管理员邮箱，**必须全小写**，因为策略用 `lower()` 比较；以后加管理员只需再插一行）：
 
    ```sql
+   CREATE TABLE public.admin_emails (
+     email TEXT PRIMARY KEY,
+     display_name TEXT,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   );
+
+   INSERT INTO public.admin_emails (email, display_name) VALUES
+     ('your_admin_email@example.com', '管理员');
+
+   GRANT SELECT ON TABLE public.admin_emails TO authenticated;
+   REVOKE ALL ON TABLE public.admin_emails FROM anon;
+
    CREATE TABLE public.events (
      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
      title TEXT NOT NULL,
@@ -210,28 +233,28 @@ python -m http.server 8123
 
    CREATE POLICY bookings_admin_select ON public.bookings
      FOR SELECT TO authenticated
-     USING (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com');
+     USING (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))));
 
    CREATE POLICY bookings_admin_update ON public.bookings
      FOR UPDATE TO authenticated
-     USING (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com')
-     WITH CHECK (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com');
+     USING (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))))
+     WITH CHECK (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))));
 
    CREATE POLICY events_public_select ON public.events
      FOR SELECT TO anon, authenticated USING (true);
 
    CREATE POLICY events_admin_insert ON public.events
      FOR INSERT TO authenticated
-     WITH CHECK (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com');
+     WITH CHECK (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))));
 
    CREATE POLICY events_admin_update ON public.events
      FOR UPDATE TO authenticated
-     USING (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com')
-     WITH CHECK (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com');
+     USING (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))))
+     WITH CHECK (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))));
 
    CREATE POLICY events_admin_delete ON public.events
      FOR DELETE TO authenticated
-     USING (lower(coalesce(auth.email(),'')) = 'your_admin_email@example.com');
+     USING (EXISTS (SELECT 1 FROM public.admin_emails WHERE lower(email) = lower(coalesce(auth.email(),''))));
 
    CREATE VIEW public.event_seats AS
      SELECT e.id, e.capacity, COUNT(b.id)::int AS taken
@@ -242,7 +265,7 @@ python -m http.server 8123
    GRANT SELECT ON TABLE public.event_seats TO anon, authenticated;
    ```
 
-3. 更新 `assets/cloud-config.js`：`endpoint`、`publishableKey`、`ADMIN_EMAIL`（`oauthRelayBaseUrl` 通常不变）。
+3. 更新 `assets/cloud-config.js`：`endpoint`、`publishableKey`、`ADMIN_EMAILS`（`oauthRelayBaseUrl` 通常不变）。
 4. 按方式 B 第 1 步静态部署。
 5. 用新管理员邮箱在 `admin.html` 收验证码登录，添加几个活动场次，验证前台渲染与提交闭环。
 
@@ -252,6 +275,7 @@ python -m http.server 8123
 - [ ] 活动卡片显示实时剩余名额
 - [ ] 提交一条测试预约 → 后台可见 → 删除测试记录
 - [ ] 用非管理员邮箱登录后台，确认被 RLS 拦截、读不到数据
+- [ ] 确认 `admin_emails` 表内是当前有效的管理员名单，移除离职 / 测试账号
 - [ ] 替换占位内容：3 个演示活动场次、页脚 ICP 备案号、联系方式
 - [ ] favicon 与 OG 分享图正常
 - [ ] push 后 GitHub Actions 运行成功，Pages 地址可访问
@@ -289,14 +313,30 @@ python -m http.server 8123
 ## 管理员后台
 
 - 入口：`admin.html`
-- 登录：输入授权邮箱 → 收取 6 位验证码 → 登录（会话邮箱字段可能为空，代码以已验证的 OTP 邮箱判定权限）
+- 登录：输入**本人**授权邮箱 → 收取 6 位验证码 → 登录（会话邮箱字段可能为空，代码以已验证的 OTP 邮箱判定权限）
 - 功能：预约列表、状态流转、CSV 导出、活动场次增删与开关
-- 授权邮箱定义两处，必须一致：`assets/cloud-config.js` 的 `ADMIN_EMAIL`、数据库 RLS 策略中的邮箱
+- 权限名单来自云端 `admin_emails` 表；`assets/cloud-config.js` 的 `ADMIN_EMAILS` 仅为静态兜底
+
+### 增删管理员
+
+在云数据库执行（邮箱**必须全小写**，策略用 `lower()` 比较）：
+
+```sql
+-- 新增（老韩即以此方式加入）
+INSERT INTO public.admin_emails (email, display_name)
+VALUES ('hanxiao6766580@163.com', '老韩')
+ON CONFLICT (email) DO NOTHING;
+
+-- 移除
+DELETE FROM public.admin_emails WHERE email = 'someone@example.com';
+```
+
+即时生效，无需改 RLS 策略、无需重新发布站点；新管理员用本人邮箱在 `admin.html` 收验证码登录即可（首次登录自动创建账号）。建议同步更新 `ADMIN_EMAILS` 兜底列表。
 
 ## 安全与合规说明
 
 - 本仓库采用 MIT License，授权范围**仅覆盖源码**；「追梦AI」品牌名称、商标、LOGO 图形与课程内容文案不在 MIT 授权范围内，未经书面许可不得用于商业宣传。
 - `cloud-config.js` 中的 `publishableKey` 是**设计上公开的前端值**，不是密钥；数据安全由数据库 RLS 保证，任何访客都能在网页源码中看到它。
-- 本仓库为**公开仓库**（MIT 授权生效）。`publishableKey` 与 `ADMIN_EMAIL` 本就随网页前端源码公开，转公开不新增泄露面；若希望进一步收敛，可把二者抽成 `cloud-config.example.js` 模板，将真实 `cloud-config.js` 加入 `.gitignore`，但这样 fork 出来的站点需要自行填配置才能提交预约。
+- 本仓库为**公开仓库**（MIT 授权生效）。`publishableKey` 与 `ADMIN_EMAILS` 本就随网页前端源码公开，转公开不新增泄露面；若希望进一步收敛，可把二者抽成 `cloud-config.example.js` 模板，将真实 `cloud-config.js` 加入 `.gitignore`，但这样 fork 出来的站点需要自行填配置才能提交预约。
 - 客户案例、服务企业数、成果数字均未编造，页面留了占位，请用真实素材替换。
 - LOGO 为 AI 生成的位图，正式商用（商标注册、印刷、名片）前需矢量化并做商标查重。

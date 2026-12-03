@@ -4,5 +4,6 @@ window.PUBLIC_CONFIG = {
   oauthRelayBaseUrl: "https://www.workbuddy.cn/v2/as/genie-baas/oauth",
   publishableKey: "wbpk_sAy1JaZpp4H1cm9EhFMiVI_E55EE2EzVCid73ibmzi1ieWZy8asFpBA"
 };
-/* 后台管理员邮箱（登录需与此一致，数据库 RLS 亦按此校验） */
-window.ADMIN_EMAIL = "82867845@qq.com";
+/* 管理员邮箱兜底列表：权威来源是云端 admin_emails 表，此处仅在云端查询失败时使用（需全小写） */
+window.ADMIN_EMAILS = ["82867845@qq.com", "hanxiao6766580@163.com"];
+window.ADMIN_EMAIL = window.ADMIN_EMAILS[0]; /* 兼容旧引用 */

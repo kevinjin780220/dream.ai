@@ -85,7 +85,7 @@ table.t select{background:rgba(255,255,255,.06);border:1px solid var(--line);col
   <div class="login" id="loginView">
     <img class="mark" src="assets/logo-transparent.png" alt="">
     <h2>管理员登录</h2>
-    <div class="tip">使用授权邮箱接收验证码登录，仅管理员可查看预约记录。</div>
+    <div class="tip">使用本人授权邮箱接收验证码登录，仅授权管理员可查看预约记录。</div>
     <div class="f"><label>管理员邮箱</label><input id="loginEmail" type="email" autocomplete="email"></div>
     <div class="f"><label>邮箱验证码</label><div class="row"><input id="loginCode" type="text" inputmode="numeric" placeholder="6 位验证码" autocomplete="one-time-code"><button class="mini" id="sendCodeBtn" type="button">获取验证码</button></div></div>
     <button class="btn btn-main" style="width:100%;margin-top:8px" id="loginBtn" type="button">登录后台</button>
@@ -157,7 +157,9 @@ table.t select{background:rgba(255,255,255,.06);border:1px solid var(--line);col
 (function () {
   'use strict';
   var cfg = window.PUBLIC_CONFIG;
-  var ADMIN = window.ADMIN_EMAIL;
+  var ADMIN_LIST = (window.ADMIN_EMAILS && window.ADMIN_EMAILS.length)
+      ? window.ADMIN_EMAILS
+      : (window.ADMIN_EMAIL ? [window.ADMIN_EMAIL] : []);
   var cloud = null, pending = null;
   var bookings = [], events = [], seats = {}, confirmCb = null;
 
@@ -174,7 +176,19 @@ table.t select{background:rgba(255,255,255,.06);border:1px solid var(--line);col
     return;
   }
 
-  $('#loginEmail').value = ADMIN;
+  $('#loginEmail').placeholder = '请输入本人的授权邮箱';
+
+  /* 管理员名单：权威来源是云端 admin_emails 表（新增管理员只需插一行）；
+     云端查询异常时回退到 cloud-config.js 的静态兜底列表 */
+  async function resolveAdminEmails() {
+    try {
+      var res = await cloud.database.from('admin_emails').select('*');
+      if (!res.error && res.data && res.data.length) {
+        return res.data.map(function (r) { return String(r.email || '').toLowerCase(); }).filter(Boolean);
+      }
+    } catch (e) { /* 落到兜底列表 */ }
+    return ADMIN_LIST.map(function (e) { return String(e).toLowerCase(); });
+  }
 
   /* ---------- 登录 ---------- */
   $('#sendCodeBtn').addEventListener('click', async function () {
@@ -207,9 +221,10 @@ table.t select{background:rgba(255,255,255,.06);border:1px solid var(--line);col
       if (!sess.data) { msg($('#loginMsg'), '登录状态未建立，请重新获取验证码并登录。', 'err'); btn.disabled = false; btn.textContent = '登录后台'; return; }
       // verifyOtp 已验证该邮箱的所有权，直接以它判定；会话对象不一定暴露 email 字段
       var signedEmail = verifiedEmail;
-      if (signedEmail.toLowerCase() !== ADMIN.toLowerCase()) {
+      var allowed = await resolveAdminEmails();
+      if (allowed.indexOf(signedEmail.toLowerCase()) === -1) {
         await cloud.auth.signOut();
-        msg($('#loginMsg'), '该邮箱不是授权管理员账号，已退出。', 'err');
+        msg($('#loginMsg'), '该邮箱不在授权管理员名单中，已退出。', 'err');
         pending = null; btn.disabled = false; btn.textContent = '登录后台'; return;
       }
       pending = null;
@@ -382,7 +397,14 @@ table.t select{background:rgba(255,255,255,.06);border:1px solid var(--line);col
   /* 启动：恢复会话 */
   (async function () {
     var r = await cloud.auth.getSession();
-    if (r.data) enterDashboard((r.data.user && r.data.user.email) || ADMIN);
+    if (!r.data) return;
+    var email = (r.data.user && r.data.user.email) || '';
+    if (email) {
+      var allowed = await resolveAdminEmails();
+      if (allowed.indexOf(email.toLowerCase()) === -1) { await cloud.auth.signOut(); return; }
+    }
+    // 会话对象未暴露 email 时不阻断，真正的数据边界由数据库 RLS 决定
+    enterDashboard(email || '当前登录账号');
   })();
 })();
 </script>
