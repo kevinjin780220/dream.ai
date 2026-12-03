@@ -24,12 +24,16 @@ dream-ai-site/
 │   ├── site.css                全站样式，含 1000 / 640px 等响应式断点
 │   ├── app.js                  前台逻辑：活动渲染、预约提交、导航菜单、隐私弹窗
 │   ├── cloud-config.js        云端公共配置（endpoint / publishableKey / 管理员邮箱）
+│   ├── partners.js            合作伙伴列表数据源（静态 JSON 风格数组）
 │   ├── workbuddy-cloud-sdk.global.js   云 SDK 本地副本，不依赖外部 CDN
 │   ├── logo-transparent.png    站点主 LOGO（透明底，星轨 D 字标）
 │   ├── logo.png                LOGO 原图（白底，AI 生成）
 │   ├── logo-dark.png           深色底效果预览
 │   ├── favicon.png             浏览器图标
-│   └── A_modern_minimalist_brand_logo_*.png   LOGO 原始生成图
+│   ├── A_modern_minimalist_brand_logo_*.png   LOGO 原始生成图
+│   └── partners/              合作伙伴 LOGO 资源
+│       ├── qyai-logo.png      OpenSeer 官网 LOGO（qyai.org）
+│       └── bit-logo.png       北京理工大学校徽（透明底）
 ├── .github/
 │   └── workflows/
 │       └── deploy-pages.yml    GitHub Actions：push 到 main 自动部署到 GitHub Pages
@@ -53,6 +57,7 @@ dream-ai-site/
 | 两翼落地 | `#wings` | 陪跑服务清单 + 8 个场景共建 |
 | 师资与标准 | `#standard` | 三角色导师、国标 4 岗位表、PBL 三维度、GeekInno 认证 |
 | 近期活动 | `#events` | 从云端 `events` 表动态渲染，显示实时剩余名额 |
+| 合作伙伴 | `#partners` | 从 `assets/partners.js` 渲染 LOGO + 名称卡片，整卡可点击跳转官网 |
 | 预约报名 | `#booking` | 双 tab 表单（内训预约 / 活动报名），写入云端 |
 | 常见问题 | `#faq` | 折叠式 FAQ |
 | 页尾 CTA / 页脚 | `#cta` | 双 CTA、公司信息、隐私说明、备案号占位 |
@@ -125,6 +130,24 @@ python -m http.server 8123
 - `assets/cloud-config.js` 的 `ADMIN_EMAILS` 是云端查询失败时的静态兜底列表，新增管理员后建议同步
 
 前台表单另含字段校验、隐私授权勾选、蜜罐反垃圾与提交频次限制。
+
+---
+
+## 合作伙伴数据源
+
+合作伙伴为本地静态数据源 `assets/partners.js`（不依赖云端数据库），由 `assets/app.js` 读取并渲染到首页 `#partners` 区块。字段如下：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| id | string | 唯一标识 |
+| name | string | 展示名称（必填） |
+| logo | string | LOGO 相对路径，建议置于 `assets/partners/`；留空则显示文字首字标识 |
+| url | string | 官网链接（必填，`http(s)` 协议，新窗口打开） |
+| description | string | 卡片副标题，可留空 |
+| sort | number | 排序权重，越小越靠前 |
+| status | string | `active` 展示；`hidden` 隐藏 |
+
+当前共 2 条：`OpenSeer` → `https://qyai.org`（LOGO 为该域名官网图标）、`北京理工大学` → `https://www.bit.edu.cn`（LOGO 为校徽透明底图）。新增合作伙伴只需在数组中追加一条并放入对应 LOGO 文件；卡片在桌面端为三列网格，980px 以下两列，620px 以下单列。
 
 ---
 

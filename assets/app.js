@@ -118,6 +118,36 @@
     sel.innerHTML = opts;
   }
 
+  /* ---------- 合作伙伴（数据源：assets/partners.js） ---------- */
+  function safeUrl(u) {
+    try {
+      var parsed = new URL(String(u), window.location.href);
+      return /^https?:$/.test(parsed.protocol) ? parsed.href : '#';
+    } catch (e) { return '#'; }
+  }
+
+  function renderPartners() {
+    var holder = $('#partnersGrid');
+    if (!holder) return;
+    var list = (window.PARTNERS || []).filter(function (p) {
+      return p && p.status !== 'hidden' && p.name && p.url;
+    }).sort(function (a, b) { return (a.sort || 0) - (b.sort || 0); });
+    if (!list.length) {
+      holder.innerHTML = '<div class="ev-empty">更多合作伙伴持续接入中，敬请期待。</div>';
+      return;
+    }
+    holder.innerHTML = list.map(function (p) {
+      var logo = p.logo
+        ? '<img src="' + esc(p.logo) + '" alt="' + esc(p.name) + ' LOGO" loading="lazy">'
+        : '<span class="p-logo-fallback">' + esc(String(p.name).slice(0, 1)) + '</span>';
+      return '<a class="partner" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer" aria-label="访问 ' + esc(p.name) + ' 官网">' +
+        logo +
+        '<span class="pinfo"><span class="pname">' + esc(p.name) + '</span>' +
+        (p.description ? '<span class="pdesc">' + esc(p.description) + '</span>' : '') + '</span>' +
+        '<span class="parrow" aria-hidden="true">↗</span></a>';
+    }).join('');
+  }
+
   /* ---------- 表单 ---------- */
   function switchTab(which) {
     $all('.tab').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-tab') === which); });
@@ -263,5 +293,6 @@
     window.addEventListener('resize', function () { if (window.innerWidth > 1000) closeMenu(); });
   }
 
+  renderPartners();
   loadEvents();
 })();
