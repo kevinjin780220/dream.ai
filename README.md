@@ -9,6 +9,7 @@
 | 线上站点 | https://dream-ai.app.workbuddy.host/?sharecode=C5HXS3X7NH |
 | 管理员后台 | https://dream-ai.app.workbuddy.host/admin.html?sharecode=C5HXS3X7NH |
 | 云应用 ID | `wbapp_sAy1JaZpp4H1cm9EhFMiVI` |
+| GitHub Pages 镜像 | https://kevinjin780220.github.io/dream.ai/ （push 到 main 自动更新） |
 | 品牌域名标识 | `dream.ai`（页面内展示，平台发布链接暂不支持直接绑定该域名） |
 
 ---
@@ -270,19 +271,18 @@ python -m http.server 8123
 
 无需配置任何 Secrets；`pages: write` 与 `id-token: write` 权限由 workflow 自行声明。仅修改 README / LICENSE 不会触发部署（`paths-ignore`），需要时可手动触发。
 
-**首次启用（一次性）**
+**当前状态**
 
-1. 仓库 `Settings → Pages` → `Build and deployment` → Source 选择 **GitHub Actions**
-2. 之后每次 `git push origin main` 自动发布
-3. 访问地址：https://kevinjin780220.github.io/dream.ai/
-4. 若要绑定 `dream.ai`，在 Pages 设置里填自定义域名并按提示配置 DNS，仓库根目录会出现 `CNAME` 文件
+仓库已转为公开并启用 Pages（Source = GitHub Actions），首次部署已验证成功。之后每次 `git push origin main` 自动发布到 https://kevinjin780220.github.io/dream.ai/ 。
+
+如需在别的账号或 fork 上重新配置：仓库 `Settings → Pages` → `Build and deployment` → Source 选择 **GitHub Actions**；若要绑定 `dream.ai`，在 Pages 设置里填自定义域名并按提示配置 DNS，仓库根目录会出现 `CNAME` 文件。
 
 **注意事项**
 
 - ⚠️ **本工作流不会更新 `dream-ai.app.workbuddy.host`**。WorkBuddy 平台的站点发布目前只能在 WorkBuddy 内操作，没有可供 Actions 调用的公开接口；该地址仍需按「方式 A」手动重新发布。两个地址彼此独立，但读写同一套云端表。
 - GitHub Pages 是项目站点，路径带 `/dream.ai/`；页面内静态资源全部使用相对路径，可正常加载。
 - 新域名下匿名预约提交与活动读取通常可用，但**管理员 OTP 登录涉及回调域名校验**，若在 Pages 域名下登录失败，请以 WorkBuddy 站点的后台为准。
-- 私有仓库能否开启 Pages 取决于 GitHub 账号计划；若不支持，可把仓库转为公开，或改用 Cloudflare Pages / 自有服务器部署。
+- 免费版 GitHub 不允许**私有仓库**启用 Pages（API 返回 422），因此本仓库已设为公开；若需保留私有，需升级 GitHub Pro / Team，或改用 Cloudflare Pages / 自有服务器部署。
 
 ---
 
@@ -297,6 +297,6 @@ python -m http.server 8123
 
 - 本仓库采用 MIT License，授权范围**仅覆盖源码**；「追梦AI」品牌名称、商标、LOGO 图形与课程内容文案不在 MIT 授权范围内，未经书面许可不得用于商业宣传。
 - `cloud-config.js` 中的 `publishableKey` 是**设计上公开的前端值**，不是密钥；数据安全由数据库 RLS 保证，任何访客都能在网页源码中看到它。
-- 本仓库当前为**私有仓库**。若转为公开，建议把 `publishableKey` 与 `ADMIN_EMAIL` 抽成 `cloud-config.example.js` 模板，并将真实 `cloud-config.js` 加入 `.gitignore`。
+- 本仓库为**公开仓库**（MIT 授权生效）。`publishableKey` 与 `ADMIN_EMAIL` 本就随网页前端源码公开，转公开不新增泄露面；若希望进一步收敛，可把二者抽成 `cloud-config.example.js` 模板，将真实 `cloud-config.js` 加入 `.gitignore`，但这样 fork 出来的站点需要自行填配置才能提交预约。
 - 客户案例、服务企业数、成果数字均未编造，页面留了占位，请用真实素材替换。
 - LOGO 为 AI 生成的位图，正式商用（商标注册、印刷、名片）前需矢量化并做商标查重。
