@@ -1,0 +1,12 @@
+# WorkBuddy 本地应用标记与配置（不上传）
+*.genie
+.workbuddy/
+
+# 本地验证 / 临时产物
+_mobile_check/
+*.log
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+node_modules/
