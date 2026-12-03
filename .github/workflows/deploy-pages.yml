@@ -1,0 +1,71 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - README.md
+      - LICENSE
+      - .gitignore
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare static site
+        run: |
+          mkdir -p _site
+          cp index.html admin.html _site/
+          cp -r assets _site/
+          echo "Files staged for publishing:"
+          find _site -type f | sort
+
+      - name: Validate site
+        run: |
+          set -e
+          for f in index.html admin.html assets/site.css assets/app.js assets/cloud-config.js assets/favicon.png assets/logo-transparent.png; do
+            test -f "_site/$f" || { echo "Missing: $f"; exit 1; }
+          done
+          node --check _site/assets/app.js
+          node --check _site/assets/cloud-config.js
+          python3 - <<'PY'
+          import os, re, sys
+          for page in ('index.html', 'admin.html'):
+              html = open(os.path.join('_site', page), encoding='utf-8').read()
+              for ref in re.findall(r'(?:src|href)="(assets/[^"]+)"', html):
+                  if not os.path.isfile(os.path.join('_site', ref)):
+                      sys.exit('Missing asset referenced in %s: %s' % (page, ref))
+          print('All local asset references resolve.')
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

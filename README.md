@@ -29,7 +29,11 @@ dream-ai-site/
 │   ├── logo-dark.png           深色底效果预览
 │   ├── favicon.png             浏览器图标
 │   └── A_modern_minimalist_brand_logo_*.png   LOGO 原始生成图
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml    GitHub Actions：push 到 main 自动部署到 GitHub Pages
 ├── .gitignore                  排除 *.genie / .workbuddy/ / 本地验证产物
+├── LICENSE                     MIT License，版权归智汇东方（北京）科技有限公司
 └── README.md
 ```
 
@@ -249,6 +253,36 @@ python -m http.server 8123
 - [ ] 用非管理员邮箱登录后台，确认被 RLS 拦截、读不到数据
 - [ ] 替换占位内容：3 个演示活动场次、页脚 ICP 备案号、联系方式
 - [ ] favicon 与 OG 分享图正常
+- [ ] push 后 GitHub Actions 运行成功，Pages 地址可访问
+
+---
+
+## GitHub Actions 自动部署
+
+仓库内置 `.github/workflows/deploy-pages.yml`：每次 push 到 `main`（或手动 `workflow_dispatch`）时，先做静态校验，再把站点发布到 GitHub Pages。
+
+**工作流步骤**
+
+1. `Checkout` 拉取源码
+2. `Prepare static site`：只把 `index.html`、`admin.html`、`assets/` 复制进 `_site/`，README、LICENSE、`.github/` 不会被发布出去
+3. `Validate site`：检查关键文件存在、`node --check` 校验自写 JS、扫描 HTML 中的 `assets/` 引用是否都能解析
+4. `Setup Pages` → `Upload Pages artifact` → `Deploy to GitHub Pages`
+
+无需配置任何 Secrets；`pages: write` 与 `id-token: write` 权限由 workflow 自行声明。仅修改 README / LICENSE 不会触发部署（`paths-ignore`），需要时可手动触发。
+
+**首次启用（一次性）**
+
+1. 仓库 `Settings → Pages` → `Build and deployment` → Source 选择 **GitHub Actions**
+2. 之后每次 `git push origin main` 自动发布
+3. 访问地址：https://kevinjin780220.github.io/dream.ai/
+4. 若要绑定 `dream.ai`，在 Pages 设置里填自定义域名并按提示配置 DNS，仓库根目录会出现 `CNAME` 文件
+
+**注意事项**
+
+- ⚠️ **本工作流不会更新 `dream-ai.app.workbuddy.host`**。WorkBuddy 平台的站点发布目前只能在 WorkBuddy 内操作，没有可供 Actions 调用的公开接口；该地址仍需按「方式 A」手动重新发布。两个地址彼此独立，但读写同一套云端表。
+- GitHub Pages 是项目站点，路径带 `/dream.ai/`；页面内静态资源全部使用相对路径，可正常加载。
+- 新域名下匿名预约提交与活动读取通常可用，但**管理员 OTP 登录涉及回调域名校验**，若在 Pages 域名下登录失败，请以 WorkBuddy 站点的后台为准。
+- 私有仓库能否开启 Pages 取决于 GitHub 账号计划；若不支持，可把仓库转为公开，或改用 Cloudflare Pages / 自有服务器部署。
 
 ---
 
@@ -261,6 +295,7 @@ python -m http.server 8123
 
 ## 安全与合规说明
 
+- 本仓库采用 MIT License，授权范围**仅覆盖源码**；「追梦AI」品牌名称、商标、LOGO 图形与课程内容文案不在 MIT 授权范围内，未经书面许可不得用于商业宣传。
 - `cloud-config.js` 中的 `publishableKey` 是**设计上公开的前端值**，不是密钥；数据安全由数据库 RLS 保证，任何访客都能在网页源码中看到它。
 - 本仓库当前为**私有仓库**。若转为公开，建议把 `publishableKey` 与 `ADMIN_EMAIL` 抽成 `cloud-config.example.js` 模板，并将真实 `cloud-config.js` 加入 `.gitignore`。
 - 客户案例、服务企业数、成果数字均未编造，页面留了占位，请用真实素材替换。
